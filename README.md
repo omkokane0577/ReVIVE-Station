@@ -1,6 +1,10 @@
 # ReVIVE Station
 
-ReVIVE (Recovered-chip Vision and Interface Validation Engine) is a web app for testing recovered microcontrollers on a Raspberry Pi 4. You can also run a local demo without connecting hardware.
+ReVIVE Station helps electronics labs test recovered microcontrollers before reuse. The web app reads chip markings from a photo, guides the operator through electrical and functional tests, and saves each result with a QR code that links to the chip’s test record.
+
+Run the station on a Raspberry Pi 4 with an ESP32-C3 controller, or try the built-in simulator on a PC without test hardware.
+
+ReVIVE stands for *Recovered-chip Vision and Interface Validation Engine*.
 
 This release does not include captured data, screenshots, training datasets, or model weights. Visual defect detection requires separately obtained or trained weights; check the applicable dataset and dependency licenses before use.
 
@@ -142,3 +146,9 @@ https://huggingface.co/datasets/ParsaVictor/pcb-solder-defect-detection (researc
 The script starts from the official Ultralytics COCO weights, writes `models/solder_defects.pt` and
 `models/solder_defects.json` (metrics measured on the dataset's own val/test split) and keeps all plots in `runs/solder/`.
 The metrics describe generic assembled PCBs, not STM32 Blue Pill boards.
+
+## License
+
+The original ReVIVE Station code and documentation are available under the [MIT License](LICENSE).
+
+Bundled third-party assets retain their own licenses: [Chart.js](revive/static/vendor/Chart.js-LICENSE.txt), [@kurkle/color](revive/static/vendor/kurkle-color-LICENSE.txt) and [Inter](revive/static/fonts/OFL-Inter.txt). Separately installed dependencies, datasets and model weights are subject to their respective terms.
