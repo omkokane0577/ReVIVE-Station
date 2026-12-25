@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}My account · ReVIVE Station{% endblock %}
+{% block pagetitle %}My account{% endblock %}
+{% block content %}
+<section class="card anim" style="max-width:560px">
+  <div class="cardhead"><div><h2>{{ current_user.display_name }}</h2><p><span class="mono">{{ current_user.username }}</span> · <span class="tag {{ 'pass' if current_user.role == 'admin' else 'plain' }}">{{ current_user.role }}</span></p></div></div>
+  {% if msg %}<div class="notice good" role="status">{{ icon('check', 'sm') }}<span>{{ msg }}</span></div>{% endif %}
+  {% if error %}<div class="notice bad" role="alert">{{ icon('alert', 'sm') }}<span>{{ error }}</span></div>{% endif %}
+  <form method="post">
+    <label class="field">Name shown on test records<input name="display_name" value="{{ current_user.display_name }}" maxlength="60" required></label>
+    <h3 class="mt">Change password</h3>
+    <p class="hint">Leave these empty to keep your password.</p>
+    <label class="field">Current password<input name="current" type="password" autocomplete="current-password"></label>
+    <div class="formgrid">
+      <label class="field">New password<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password"></label>
+      <label class="field">New password again<input name="confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password"></label>
+    </div>
+    <button class="btn primary" type="submit">Save</button>
+  </form>
+</section>
+{% endblock %}

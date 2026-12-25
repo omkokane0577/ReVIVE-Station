@@ -1,13 +1,13 @@
-# Local data and generated artifacts
-data/
-runs/
-models/
-*.pt
-*.db
-*.sqlite*
-.env
-.env.*
-.venv/
-__pycache__/
-*.py[cod]
-.pytest_cache/
+# Local data and generated artifacts
+data/
+runs/
+models/
+*.pt
+*.db
+*.sqlite*
+.env
+.env.*
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/

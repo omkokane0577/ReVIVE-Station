@@ -1,0 +1,28 @@
+{
+  "profile_id": "stm32f103c8t6-lqfp48",
+  "part_number": "STM32F103C8T6",
+  "family": "STM32F1 medium-density (Arm Cortex-M3)",
+  "package": "LQFP48",
+  "vdd": 3.3,
+  "current_limit_ma": 50,
+  "marking_patterns": ["STM32F103C8T6", "STM32F103C8", "STM32F103", "F103C8T6"],
+  "expected": { "dev_id": "0x410", "flash_kb": 64 },
+  "pins": {
+    "swd": { "SWDIO": "PA13 (34)", "SWCLK": "PA14 (37)" },
+    "control": { "NRST": "7", "BOOT0": "44" },
+    "usart1": { "TX": "PA9 (30)", "RX": "PA10 (31)" },
+    "spi1": { "SCK": "PA5 (15)", "MISO": "PA6 (16)", "MOSI": "PA7 (17)" },
+    "i2c1": { "SCL": "PB6 (42)", "SDA": "PB7 (43)" },
+    "gpio": ["PA0", "PA1", "PA2", "PA3", "PA4", "PA8", "PA15", "PB0", "PB1", "PB3", "PB4", "PB5", "PB8", "PB9", "PB10", "PB11"]
+  },
+  "tests": [
+    { "name": "supply_current", "label": "Supply current @ 3.3 V", "type": "range", "unit": "mA", "lower": 2.0, "upper": 50.0, "on_fail": "stop_fail" },
+    { "name": "swd_device_id", "label": "SWD device ID", "type": "equals", "expected": "0x410", "on_fail": "stop_unable" },
+    { "name": "flash_size", "label": "Flash size", "type": "equals", "expected": "64", "unit": "KB", "on_fail": "stop_unable" },
+    { "name": "firmware_load", "label": "Diagnostic firmware load (SRAM)", "type": "equals", "expected": "OK", "on_fail": "stop_unable" },
+    { "name": "gpio_readback", "label": "GPIO drive + readback (16 pins)", "type": "range", "unit": "pins", "lower": 16, "upper": 16 },
+    { "name": "usart1_loopback", "label": "USART1 loopback (PA9/PA10)", "type": "range", "unit": "errors", "lower": 0, "upper": 0 },
+    { "name": "spi1_transfer", "label": "SPI1 transfer, 256 bytes (PA5–PA7)", "type": "range", "unit": "bad bytes", "lower": 0, "upper": 0 },
+    { "name": "i2c1_ack", "label": "I²C1 ACK + data (PB6/PB7)", "type": "equals", "expected": "ACK" }
+  ]
+}

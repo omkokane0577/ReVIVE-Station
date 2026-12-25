@@ -1,0 +1,21 @@
+{% from "_macros.html" import icon %}<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>{% block title %}Log in · ReVIVE Station{% endblock %}</title>
+{% include "_head.html" %}
+</head>
+<body class="authpage">
+{% include "_icons.html" %}
+<button class="iconbtn auththeme" type="button" data-theme-toggle aria-label="Switch light or dark theme">{{ icon('sun') }}</button>
+<main class="authwrap" id="main">
+  <div class="authbrand"><span class="mark">{{ icon('chip') }}</span><span><b>ReVIVE</b><small>Chip requalification station</small></span></div>
+  <section class="card authcard anim">
+    {% block content %}{% endblock %}
+  </section>
+  <p class="authfoot">ReVIVE · Group ET33, Dept. of E&amp;TC, MCOE Pune</p>
+</main>
+</body>
+</html>

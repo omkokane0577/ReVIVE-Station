@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, sessions_table %}
+{% block title %}Recycle bin · ReVIVE Station{% endblock %}
+{% block pagetitle %}Recycle bin{% endblock %}
+{% block content %}
+<div class="pagehead anim">
+  <div><h1>Recycle bin</h1><p>Deleted records stay here until you restore them or delete them permanently. They are not counted on the dashboard or in exports.</p></div>
+  <div class="actions"><a class="btn" href="{{ url_for('history') }}">{{ icon('records', 'sm') }}All records</a></div>
+</div>
+<section class="card anim">
+  {% if rows %}
+  <form method="post" action="{{ url_for('records_restore') }}" id="bulk" class="bulkbar" data-bulk>
+    <span class="muted small" data-bulk-count aria-live="polite">Tick records to restore or erase them</span>
+    <button class="btn small primary" type="submit" data-need-selection>{{ icon('refresh', 'sm') }}Restore selected</button>
+    <button class="btn small danger" type="submit" formaction="{{ url_for('records_purge') }}" data-need-selection data-confirm="Delete {n} permanently?" data-confirm-text="The results and photos will be erased. This cannot be undone, and QR labels already printed for these records will stop working." data-confirm-ok="Delete permanently">{{ icon('trash', 'sm') }}Delete permanently</button>
+  </form>
+  {{ sessions_table(rows, select='bulk', bin=True) }}
+  {% else %}
+  <div class="empty-state"><span class="tile soft">{{ icon('trash') }}</span><b>The recycle bin is empty</b>Records you delete will appear here.</div>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/records.js') }}"></script>{% endblock %}

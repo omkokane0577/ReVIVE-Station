@@ -1,0 +1,22 @@
+{% extends "auth_base.html" %}
+{% block title %}First-time setup · ReVIVE Station{% endblock %}
+{% block content %}
+{% if remote %}
+<h1>Set up on the station</h1>
+<p class="muted">No account exists yet. For safety the first admin account can only be created on the station computer itself.</p>
+<p class="mt">On the station, open <code class="mono">http://localhost:5000/setup</code>, or run:</p>
+<pre class="codeblock">python run.py --reset-password YOUR_NAME</pre>
+{% else %}
+<h1>Create the admin account</h1>
+<p class="muted">This is the first start. The admin can change settings, manage profiles and golden samples, and add operator accounts. Choose a password you will remember: it is stored only as a hash and cannot be read back.</p>
+{% if error %}<div class="notice bad" role="alert">{{ icon('alert', 'sm') }}<span>{{ error }}</span></div>{% endif %}
+<form method="post" action="{{ url_for('setup') }}" class="mt">
+  <label class="field">Your name (shown on test records)<input name="display_name" value="{{ form.display_name or '' }}" maxlength="60" autocomplete="name" required autofocus></label>
+  <label class="field">Username<input name="username" value="{{ form.username or '' }}" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" required pattern="[A-Za-z0-9._\-]{3,32}"><small class="muted">3–32 letters, digits, dot, dash or underscore</small></label>
+  <label class="field">Password<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required><small class="muted">At least 8 characters</small></label>
+  <label class="field">Password again<input name="confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+  <button class="btn primary big wide" type="submit">Create admin account</button>
+</form>
+<p class="hint mt">If you ever forget it, run <code class="mono">python run.py --reset-password USERNAME</code> on the station.</p>
+{% endif %}
+{% endblock %}

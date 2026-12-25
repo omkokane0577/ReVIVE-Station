@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Help · ReVIVE Station{% endblock %}
+{% block pagetitle %}Help{% endblock %}
+{% block content %}
+<div class="pagehead anim"><div><h1>How ReVIVE works</h1><p>From a recovered chip to a QR-linked record.</p></div></div>
+<div class="grid g3" style="margin-bottom:var(--gap)">
+  <section class="card anim"><span class="tile">{{ icon('camera') }}</span><h3>1 · Identify</h3><p class="muted">Upload or capture a photo. OCR reads the marking (if Tesseract is installed); you confirm the part number. Nothing is powered before you confirm.</p></section>
+  <section class="card anim"><span class="tile t2">{{ icon('eye') }}</span><h3>2 · Visual inspection</h3><p class="muted">A YOLO model trained on a public PCB solder-defect dataset looks for bridges, excess or missing solder, missing parts, burns and damage. No power is applied.</p></section>
+  <section class="card anim"><span class="tile t4">{{ icon('bolt') }}</span><h3>3 · Electrical tests</h3><p class="muted">Supply current, SWD ID, flash size, firmware load, GPIO, USART1, SPI1, I²C1. The supply is switched off at an over-current trip or the first stopping failure.</p></section>
+</div>
+<div class="grid g2">
+  <section class="card anim"><div class="cardhead"><h2>Results</h2></div>
+    <dl class="details">
+      <dt><span class="badge pass">PASS</span></dt><dd>Every required check ran and met its limit.</dd>
+      <dt><span class="badge fail">FAIL</span></dt><dd>At least one check ran and was out of its limit.</dd>
+      <dt><span class="badge unable">UNABLE</span></dt><dd>A required check could not run (no SWD response, unreadable photo, part not identified). Never counted as a pass.</dd>
+    </dl></section>
+  <section class="card anim"><div class="cardhead"><h2>Reuse verdict</h2></div>
+    <dl class="details">
+      <dt><span class="tag pass">REUSE OK</span></dt><dd>Electrical tests passed and no visible defect.</dd>
+      <dt><span class="tag rework">REWORK</span></dt><dd>Only repairable solder faults; repair, then re-inspect and test.</dd>
+      <dt><span class="tag fail">DO NOT REUSE</span></dt><dd>Burn, damage, failed electrical test, over-current or wrong identity.</dd>
+      <dt><span class="tag unable">UNDECIDED</span></dt><dd>Not enough checks ran to decide.</dd>
+    </dl>
+    <p class="hint">Evidence (Low / Medium / High) says which checks the verdict rests on. It is not a probability. Simulated electrical data is always Low.</p></section>
+  <section class="card anim"><div class="cardhead"><h2>Health rings</h2></div>
+    <p class="muted">Each ring shows the share of executed checks that worked: green at 100 %, amber from 70 %, red below (change in Settings). Tests that never ran show a grey "No data" ring. Tap a ring for each check's measured value and limit.</p></section>
+  <section class="card anim"><div class="cardhead"><h2>Limits of this version</h2></div>
+    <ul class="muted" style="margin:0;padding-left:18px">
+      <li>Electrical tests run in the simulator until the ESP32-C3 + Tang Nano 9K station is built (Stage II).</li>
+      <li>The defect model was trained on generic PCB photos, not Blue Pill boards; small defects are missed in wide shots – use close-ups.</li>
+      <li>The GPIO test reports a count, so the pin map cannot name the failed pin.</li>
+      <li>A photo cannot show internal damage or a remarked die.</li>
+    </ul></section>
+  <section class="card anim"><div class="cardhead"><h2>Keyboard</h2></div>
+    <dl class="details"><dt><kbd>/</kbd></dt><dd>Search records</dd><dt><kbd>Esc</kbd></dt><dd>Close menus and panels</dd><dt><kbd>Tab</kbd></dt><dd>Move between controls and pins</dd></dl></section>
+</div>
+{% endblock %}

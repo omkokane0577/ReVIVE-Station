@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Profiles · ReVIVE Station{% endblock %}
+{% block pagetitle %}Profiles{% endblock %}
+{% block content %}
+<div class="pagehead anim">
+  <div><h1>MCU profiles</h1><p>A profile defines the pin map, supply limits and tests for one part. New families are added as new profiles.</p></div>
+  {% if is_admin %}<form method="post" action="{{ url_for('import_profile') }}" enctype="multipart/form-data" class="actions">
+    <label class="btn file">{{ icon('upload', 'sm') }}Import profile JSON<input type="file" name="file" accept="application/json" hidden onchange="this.form.submit()"></label>
+  </form>{% endif %}
+</div>
+{% if request.args.error %}<div class="notice bad">{{ icon('alert') }}{{ request.args.error }}</div>{% endif %}
+
+{% for p, cal in items %}
+<section class="card anim" style="margin-bottom:var(--gap)">
+  <div class="cardhead">
+    <div style="display:flex;gap:14px;align-items:center"><span class="tile">{{ icon('chip') }}</span>
+      <div><h2>{{ p.part_number }} <span class="muted">· {{ p.package }}</span></h2>
+      <p>{{ p.family }} · VDD {{ p.vdd }} V · current limit {{ p.current_limit_ma }} mA · DEV_ID {{ p.expected.dev_id }} · {{ p.expected.flash_kb }} KB flash</p></div></div>
+    <a class="btn" href="{{ url_for('profile_json', pid=p.profile_id) }}">{{ icon('download', 'sm') }}Download JSON</a>
+  </div>
+  <div class="tablewrap">
+  <table class="tbl stackable">
+    <thead><tr><th>#</th><th>Test</th><th>Limit</th><th>On failure</th><th>Golden-sample suggestion (µ ± {{ '%g' % k }}σ)</th></tr></thead>
+    <tbody>
+    {% for t in p.tests %}
+      <tr>
+        <td data-label="#">{{ loop.index }}</td>
+        <td data-label="Test">{{ t.label }}<div class="muted mono small">{{ t.name }}</div></td>
+        <td data-label="Limit" class="mono">{% if t.type == 'equals' %}= {{ t.expected }}{{ ' ' ~ t.unit if t.unit }}{% elif t.lower == t.upper %}= {{ '%g' % t.lower }} {{ t.unit }}{% else %}{{ '%g' % t.lower }} – {{ '%g' % t.upper }} {{ t.unit }}{% endif %}</td>
+        <td data-label="On failure">{{ {'stop_fail':'Stop · FAIL','stop_unable':'Stop · UNABLE'}.get(t.on_fail, 'Continue · FAIL') }}</td>
+        <td data-label="Golden suggestion">
+          {% if t.name in cal %}
+            {% set c = cal[t.name] %}
+            {% if c %}
+              <span class="mono">{{ '%.2f' % c.lower }} – {{ '%.2f' % c.upper }} {{ t.unit }}</span>
+              <span class="muted small">n = {{ c.n }}, µ = {{ '%.2f' % c.mean }}, CV = {{ '%.2f' % c.cv }} %</span>
+              {% if is_admin %}<form method="post" action="{{ url_for('apply_limits', pid=p.profile_id) }}" class="inline"><input type="hidden" name="test" value="{{ t.name }}"><button class="btn small" type="submit">Apply</button></form>{% else %}<span class="muted small">admin applies</span>{% endif %}
+            {% else %}<span class="muted small">Mark at least 3 hardware PASS records as golden samples</span>{% endif %}
+          {% else %}<span class="muted small">—</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <details class="mt"><summary style="cursor:pointer;font-weight:650">Pin assignment</summary>
+    <dl class="details mt">
+      {% for k, v in p.pins.items() %}<dt>{{ k|upper }}</dt><dd class="mono">{% if v is mapping %}{% for a, b in v.items() %}{{ a }}: {{ b }}{{ ', ' if not loop.last }}{% endfor %}{% else %}{{ v|join(', ') }}{% endif %}</dd>{% endfor %}
+    </dl>
+  </details>
+</section>
+{% endfor %}
+{% endblock %}

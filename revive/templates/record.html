@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, status, limits, outcome_text, verdict_card, faults_list, rings_block, pin_map %}
+{% block title %}{{ s.record_id }} · {{ s.part_number or 'Unidentified part' }}{% endblock %}
+{% block pagetitle %}Record {{ s.record_id }}{% endblock %}
+{% block content %}
+{% set cls = {'PASS':'pass','FAIL':'fail','UNABLE':'unable'}.get(s.outcome, 'run') %}
+{% set ins = vi or linked_vi %}
+{% set ins_rid = s.record_id if vi else s.linked_record %}
+{% if s.deleted_at %}
+<div class="notice warn" role="status" style="margin-top:0">{{ icon('trash', 'sm') }}<span><b>This record is in the recycle bin.</b> Deleted {{ s.deleted_at|dt }} by {{ s.deleted_by or '—' }}. Its QR page is hidden from everyone except admins.</span>
+  <form method="post" action="{{ url_for('records_restore') }}" style="margin-left:auto"><input type="hidden" name="rid" value="{{ s.record_id }}"><button class="btn small primary" type="submit">{{ icon('refresh', 'sm') }}Restore</button></form></div>
+{% endif %}
+<section class="banner {{ cls }} anim">
+  <div>
+    <p class="eyebrow">{{ s.record_id }}{% if s.golden %} · <span class="tag plain">{{ icon('star', 'sm') }}golden sample</span>{% endif %}</p>
+    <h1>{{ s.part_number or 'Unidentified part' }}</h1>
+    <p>{{ s.reason or '' }}</p>
+    <p class="small muted">{{ s.timestamp|dt }} · {{ s.operator or '—' }} · {{ '%.1f s' % s.duration_s if s.duration_s else '—' }}
+      {% if s.mode == 'simulator' %} · <span class="tag sim">SIMULATED electrical data</span>{% endif %}</p>
+  </div>
+  <div class="stack" style="justify-items:end">
+    <div class="bigbadge">{{ outcome_text(s) }}</div>
+    <div class="actions noprint">
+      <a class="btn small" href="{{ url_for('record_report', rid=s.record_id) }}" target="_blank">{{ icon('printer', 'sm') }}Print / PDF report</a>
+      <a class="btn small" href="{{ url_for('record', rid=s.record_id, m=1) }}">Phone view</a>
+      {% if is_admin and not s.deleted_at %}<form method="post" action="{{ url_for('records_trash') }}"><input type="hidden" name="rid" value="{{ s.record_id }}"><button class="btn small danger" type="submit" data-confirm="Move {{ s.record_id }} to the recycle bin?" data-confirm-text="You can restore it from the recycle bin at any time." data-confirm-ok="Delete">{{ icon('trash', 'sm') }}Delete</button></form>{% endif %}
+    </div>
+  </div>
+</section>
+
+{{ verdict_card(verdict, score, ring_th) }}
+
+<section class="card anim" style="margin:var(--gap) 0">
+  <div class="cardhead"><div><h2>Health</h2><p>Working vs not working, from this record's results. Tap a ring for each check.</p></div></div>
+  {{ rings_block(rings, s) }}
+</section>
+
+{{ faults_list(verdict) }}
+
+<div class="recgrid" style="margin-top:var(--gap)">
+  <div class="stack">
+    {% if ins %}
+    <section class="card anim">
+      <div class="cardhead"><div><h2>Visual inspection</h2><p>{% if not vi %}From linked photo record <a class="mono" href="{{ url_for('record', rid=s.linked_record) }}">{{ s.linked_record }}</a> · {% endif %}{{ {'PASS':'No visible defect detected','FAIL':'Defects detected','UNABLE':'Photo could not be inspected'}.get(ins.outcome, ins.outcome) }}</p></div>{{ badge(ins.outcome, 'visual') }}</div>
+      {% if has_annot or (linked_vi and linked_vi.annotated) %}
+      <a href="{{ url_for('record_annotated', rid=ins_rid) }}" target="_blank" class="zoomphoto" data-zoom="{{ url_for('record_annotated', rid=ins_rid) }}" aria-label="Open the inspected photo to zoom in"><img class="chipimg" loading="lazy" src="{{ url_for('record_annotated', rid=ins_rid, w=1200) }}" alt="Annotated inspection image for {{ ins_rid }}" style="background:var(--surface-3);min-height:120px"><span class="m-zoom">{{ icon('maximize', 'sm') }}Click to zoom</span></a>
+      {% endif %}
+      <div class="tablewrap mt">
+      <table class="tbl stackable">
+        <thead><tr><th>Check</th><th>Result</th><th>Status</th></tr></thead>
+        <tbody>
+        {% for c in ins.checks %}<tr><td data-label="Check">{{ c.label }}</td><td data-label="Result">{{ c.detail or '—' }}</td><td data-label="Status">{{ status(c.status) }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% if ins.detections %}
+      <h3>Detections</h3>
+      <div class="tablewrap">
+      <table class="tbl stackable">
+        <thead><tr><th>Finding</th><th class="num">Confidence</th><th>Box (x1, y1, x2, y2)</th></tr></thead>
+        <tbody>
+        {% for d in ins.detections %}<tr><td data-label="Finding">{{ d.label }}</td><td data-label="Confidence" class="num">{{ '%.2f' % d.confidence }}</td><td data-label="Box" class="mono muted hide-sm">{{ d.x1 }}, {{ d.y1 }}, {{ d.x2 }}, {{ d.y2 }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% endif %}
+      <dl class="details mt">
+        <dt>Model</dt><dd>{{ ins.model or 'not available' }}{% if ins.model_version %} <span class="muted mono">({{ ins.model_version }})</span>{% endif %}</dd>
+        <dt>Min. confidence</dt><dd>{{ ins.confidence_min }}</dd>
+        <dt>Image</dt><dd>{{ ins.image_width or '—' }} × {{ ins.image_height or '—' }} px · sharpness {{ ins.sharpness or '—' }} · brightness {{ ins.brightness or '—' }}</dd>
+        <dt>Inference</dt><dd>{{ '%d ms' % ins.inference_ms if ins.inference_ms else '—' }}</dd>
+      </dl>
+      <p class="disclaimer">Visual inspection only: no power was applied for this check. A visual PASS means no visible defect was detected in this photo; hidden shorts, damaged silicon or a remarked part cannot be detected from a photo.</p>
+    </section>
+    {% endif %}
+
+    {% if s.mode != 'visual' %}
+    <section class="card anim">
+      <div class="cardhead"><div><h2>Test results</h2><p>{% if s.mode == 'simulator' %}Simulated values from the station simulator{% elif s.mode == 'hardware' %}Measured on the hardware station{% else %}The part was not powered{% endif %}</p></div></div>
+      <div class="tablewrap">
+      <table class="tbl stackable">
+        <thead><tr><th>Test</th><th>Measured</th><th>Limit</th><th>Status</th></tr></thead>
+        <tbody>
+        {% for r in results %}
+          <tr><td data-label="Test">{{ r.label or r.test_name }}</td><td data-label="Measured" class="mono">{{ (r.measured_value ~ (' ' ~ r.unit if r.unit else '')) if r.measured_value is not none else '—' }}</td><td data-label="Limit" class="muted">{{ limits(r) }}</td><td data-label="Status">{{ status(r.status) }}</td></tr>
+        {% else %}
+          <tr><td colspan="4" class="empty">No tests were run.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </section>
+    {% endif %}
+
+    {{ pin_map(pins) if s.mode != 'visual' and s.mode != 'none' }}
+
+    <section class="card anim">
+      <div class="cardhead"><h2>Details</h2></div>
+      <dl class="details">
+        <dt>Tested on</dt><dd>{{ s.timestamp|dt }}</dd>
+        <dt>Operator</dt><dd>{{ s.operator or '—' }}</dd>
+        <dt>Package</dt><dd>{{ profile.package if profile else '—' }}</dd>
+        <dt>Station</dt><dd>{{ {'simulator':'Simulator' ~ (' (' ~ s.scenario ~ ')' if s.scenario else ''), 'hardware':'Hardware', 'none':'Not powered', 'visual':'Visual inspection only (not powered)'}.get(s.mode, s.mode) }}</dd>
+        <dt>Test time</dt><dd>{{ '%.1f s' % s.duration_s if s.duration_s else '—' }}</dd>
+        <dt>OCR reading</dt><dd class="mono">{{ s.ocr_text or '—' }}{% if s.ocr_confidence %} <span class="muted">({{ s.ocr_confidence }} %)</span>{% endif %}</dd>
+        {% if linked_from %}<dt>Electrical tests</dt><dd>{% for l in linked_from %}<a class="mono" href="{{ url_for('record', rid=l.record_id) }}">{{ l.record_id }}</a> ({{ l.outcome or 'running' }}){{ ', ' if not loop.last }}{% endfor %}</dd>{% endif %}
+      </dl>
+      <p class="disclaimer">A PASS means every required check in the profile ran and met its limit. It does not predict the remaining service life of the chip and is not a certification for safety-critical use.</p>
+    </section>
+  </div>
+
+  <aside class="stack">
+    <section class="card anim">
+      <div class="cardhead"><h2>QR label</h2>{% if verdict %}<span class="tag {{ verdict.css }}">{{ verdict.short }}</span>{% endif %}</div>
+      <div class="qrbox">{{ qr_svg|safe }}</div>
+      <p class="mono small center" style="overflow-wrap:anywhere;margin-top:8px">{{ url }}</p>
+      <div class="stack">
+        <a class="btn primary" href="{{ url_for('label', rid=s.record_id) }}" target="_blank">{{ icon('printer', 'sm') }}Print label</a>
+        <a class="btn" href="{{ url_for('qr_png', rid=s.record_id) }}">{{ icon('download', 'sm') }}Download QR (PNG)</a>
+      </div>
+    </section>
+    {% if has_img %}
+    <section class="card anim">
+      <div class="cardhead"><h2>Captured image</h2></div>
+      <a href="{{ url_for('record_image', rid=s.record_id) }}" target="_blank" class="zoomphoto" data-zoom="{{ url_for('record_image', rid=s.record_id) }}" aria-label="Open the chip photo to zoom in"><img class="chipimg" loading="lazy" src="{{ url_for('record_image', rid=s.record_id, w=640) }}" alt="Chip photo captured for {{ s.record_id }}" style="background:var(--surface-3);min-height:100px"><span class="m-zoom">{{ icon('maximize', 'sm') }}Click to zoom</span></a>
+    </section>
+    {% endif %}
+    {% if not s.deleted_at %}<section class="card anim">
+      <div class="cardhead"><h2>Lab use</h2></div>
+      {% if is_admin %}<form method="post" action="{{ url_for('toggle_golden', rid=s.record_id) }}">
+        <button class="btn" type="submit" {{ 'disabled' if (s.outcome != 'PASS' or s.mode != 'hardware') and not s.golden }}>{{ icon('star', 'sm') }}{{ 'Remove from golden samples' if s.golden else 'Mark as golden sample' }}</button>
+      </form>{% endif %}
+      <p class="hint">Golden samples are known-good chips (hardware PASS only) used to set current limits on the Profiles page.</p>
+      <form method="post" action="{{ url_for('save_notes', rid=s.record_id) }}" class="mt">
+        <label class="field">Notes<textarea name="notes" rows="3" maxlength="2000" placeholder="e.g. pulled from scrap router board, lot 4">{{ s.notes or '' }}</textarea></label>
+        <button class="btn" type="submit">Save notes</button>
+      </form>
+    </section>{% endif %}
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/records.js') }}"></script>{% endblock %}

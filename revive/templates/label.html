@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="only light">
+{% include "_no_ext_dark.html" %}
+<title>Label {{ s.record_id }}</title>
+<style>
+  @page { size: 50mm 30mm; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "DejaVu Sans", Arial, sans-serif; background: #e9eeec; color: #111; }
+  .sheet { padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  .label { width: 50mm; height: 30mm; background: #fff; display: flex; align-items: center; gap: 1.5mm; padding: 1.5mm; border: 0.2mm dashed #999; }
+  .label .qr { width: 26mm; height: 26mm; flex: none; }
+  .label .qr svg { width: 100%; height: 100%; display: block; }
+  .label .t { font-size: 2.3mm; line-height: 1.25; min-width: 0; }
+  .label .brand { font-weight: 700; font-size: 2.5mm; letter-spacing: .02em; }
+  .label .pn { font-weight: 700; font-size: 2.7mm; overflow-wrap: anywhere; }
+  .label .id { font-family: "DejaVu Sans Mono", monospace; font-size: 2.2mm; }
+  .label .out { display: inline-block; margin-top: .6mm; padding: .3mm 1mm; border: .25mm solid #111; font-weight: 700; font-size: 2.4mm; }
+  .label .out.PASS { background: #111; color: #fff; }
+  .label .verd { font-weight: 700; font-size: 2.1mm; margin-top: .5mm; letter-spacing: .02em; }
+  button { font: 600 15px system-ui, sans-serif; padding: 10px 18px; border-radius: 8px; border: 0; background: #3B21C9; color: #fff; cursor: pointer; }
+  p { font: 14px system-ui, sans-serif; color: #444; margin: 0; text-align: center; max-width: 420px; }
+  @media print { body { background: #fff; } .sheet { padding: 0; } .label { border: 0; } .noprint { display: none; } }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="label">
+    <div class="qr">{{ qr_svg|safe }}</div>
+    <div class="t">
+      <div class="brand">ReVIVE</div>
+      <div class="pn">{{ s.part_number or 'Unidentified' }}</div>
+      <div class="id">{{ s.record_id }}</div>
+      <div class="id">{{ (s.timestamp or '')[:10] }}</div>
+      <div class="out {{ s.outcome }}">{{ ({'PASS':'V-PASS','FAIL':'V-FAIL','UNABLE':'V-UNABLE'}.get(s.outcome) if s.mode == 'visual' else ('UNABLE' if s.outcome == 'UNABLE' else s.outcome)) or 'RUNNING' }}</div>
+      {% if verdict %}<div class="verd">{{ verdict.short }}{{ ' · SIM' if verdict.simulated }}</div>{% endif %}
+    </div>
+  </div>
+  <button class="noprint" onclick="window.print()">Print label (50 × 30 mm)</button>
+  <p class="noprint">Use a 50 × 30 mm label printer or print on A4 sticker paper and cut. Scanning the code opens {{ url }}</p>
+</div>
+</body>
+</html>

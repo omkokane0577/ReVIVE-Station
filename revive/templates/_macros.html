@@ -1,0 +1,195 @@
+{% macro icon(name, cls='') -%}<svg class="i {{ cls }}" aria-hidden="true"><use href="#i-{{ name }}"/></svg>{%- endmacro %}
+
+{% macro badge(outcome, mode=None) -%}
+{%- if mode == 'visual' -%}
+  {%- if outcome == 'PASS' -%}<span class="badge pass">VISUAL PASS</span>
+  {%- elif outcome == 'FAIL' -%}<span class="badge fail">VISUAL FAIL</span>
+  {%- else -%}<span class="badge unable">UNABLE TO INSPECT</span>{%- endif -%}
+{%- elif outcome == 'PASS' -%}<span class="badge pass">PASS</span>
+{%- elif outcome == 'FAIL' -%}<span class="badge fail">FAIL</span>
+{%- elif outcome == 'UNABLE' -%}<span class="badge unable">UNABLE TO TEST</span>
+{%- else -%}<span class="badge run">RUNNING</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro outcome_text(s) -%}
+{%- if s.mode == 'visual' -%}{{ {'PASS':'VISUAL PASS','FAIL':'VISUAL FAIL','UNABLE':'UNABLE TO INSPECT'}.get(s.outcome, s.outcome) }}
+{%- else -%}{{ 'UNABLE TO TEST' if s.outcome == 'UNABLE' else (s.outcome or 'RUNNING') }}{%- endif -%}
+{%- endmacro %}
+
+{% macro vtag(v, conf=None) -%}
+{%- if v -%}<span class="tag {{ VERDICT_CLASS[v] }}" title="Reuse verdict{{ ' · ' ~ conf ~ ' confidence' if conf }}">{{ VERDICT_SHORT[v] }}</span>{%- else -%}<span class="muted">—</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro status(st) -%}
+{%- if st == 'PASS' -%}<span class="st pass">PASS</span>
+{%- elif st == 'FAIL' -%}<span class="st fail">FAIL</span>
+{%- elif st == 'ERROR' -%}<span class="st unable">NO RESPONSE</span>
+{%- else -%}<span class="st none">NOT RUN</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro limits(r) -%}
+{%- if r.expected -%}= {{ r.expected }}{{ ' ' ~ r.unit if r.unit }}
+{%- elif r.lower_limit is not none and r.lower_limit == r.upper_limit -%}= {{ '%g' % r.lower_limit }}{{ ' ' ~ r.unit if r.unit }}
+{%- elif r.lower_limit is not none -%}{{ '%g' % r.lower_limit }} – {{ '%g' % r.upper_limit }}{{ ' ' ~ r.unit if r.unit }}
+{%- else -%}—{%- endif -%}
+{%- endmacro %}
+
+{% macro tile_for(outcome, mode=None) -%}
+{%- set t = {'PASS':('pass','check'),'FAIL':('fail','x'),'UNABLE':('unable','alert')}.get(outcome, ('soft','clock')) -%}
+<span class="tile sm {{ t[0] }}">{{ icon('eye' if mode == 'visual' else t[1], 'sm') }}</span>
+{%- endmacro %}
+
+{#- select: id of the form the row checkboxes belong to (admins only); bin: recycle bin columns -#}
+{% macro sessions_table(rows, id='', select='', bin=False) %}
+<div class="tablewrap">
+<table class="tbl stackable" {% if id %}id="{{ id }}"{% endif %}>
+  <thead><tr>{% if select %}<th class="sel"><input type="checkbox" data-select-all="{{ select }}" aria-label="Select all records on this page"></th>{% endif %}<th>Record ID</th><th>Part</th><th>Result</th><th>Reuse verdict</th><th>Date</th>{% if bin %}<th>Deleted</th><th>Deleted by</th>{% else %}<th>Operator</th><th class="num">Time</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr data-href="{{ url_for('record', rid=r.record_id) if r.status != 'running' else url_for('live', rid=r.record_id) }}" data-search="{{ (r.record_id ~ ' ' ~ (r.part_number or '') ~ ' ' ~ (r.operator or ''))|lower }}">
+      {% if select %}<td class="sel" data-label="Select"><label class="selbox"><input type="checkbox" name="rid" value="{{ r.record_id }}" form="{{ select }}" aria-label="Select {{ r.record_id }}"></label></td>{% endif %}
+      <td data-label="Record ID"><span class="idcell">{{ tile_for(r.outcome if r.status != 'running' else None, r.mode) }}<span><a class="mono" href="{{ url_for('record', rid=r.record_id) if r.status != 'running' else url_for('live', rid=r.record_id) }}">{{ r.record_id }}</a>{% if r.golden %} <span class="tag plain">golden</span>{% endif %}{% if r.mode == 'simulator' %} <span class="tag sim" title="Simulated electrical test">SIM</span>{% endif %}</span></span></td>
+      <td data-label="Part">{{ r.part_number or '—' }}</td>
+      <td data-label="Result">{{ badge(r.outcome if r.status != 'running' else None, r.mode) }}</td>
+      <td data-label="Reuse verdict">{{ vtag(r.verdict, r.verdict_confidence) }}</td>
+      <td data-label="Date" class="nowrap">{{ r.timestamp|dt }}</td>
+      {% if bin %}<td data-label="Deleted" class="nowrap">{{ r.deleted_at|dt }}</td>
+      <td data-label="Deleted by">{{ r.deleted_by or '—' }}</td>
+      {% else %}<td data-label="Operator">{{ r.operator or '—' }}</td>
+      <td data-label="Time" class="num">{{ '%.1f s' % r.duration_s if r.duration_s else '—' }}</td>{% endif %}
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="empty"><div class="empty-state"><span class="tile soft">{{ icon('chip') }}</span><b>No records yet</b><a href="{{ url_for('new_test') }}">Test the first chip</a></div></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}
+
+{#- ---------------------------------------------------------------- health rings -#}
+{% macro ring(r, caption='', cls='') -%}
+{%- set C = 263.89 -%}
+{%- set pct = r.pct if r.pct is not none else 0 -%}
+<button type="button" class="ring {{ r.state }} {{ cls }}" data-ring="{{ r.key }}"
+        aria-label="{{ r.label }}: {% if r.den %}{{ r.num }} of {{ r.den }}{% else %}no data{% endif %}. {{ r.breakdown }}. Open details">
+  <span class="face">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <circle class="track" cx="50" cy="50" r="42"/>
+      {% if r.pct is not none %}<circle class="val" cx="50" cy="50" r="42" stroke-dasharray="{{ C }}" stroke-dashoffset="{{ '%.2f' % (C * (1 - pct / 100)) }}" data-off="{{ '%.2f' % (C * (1 - pct / 100)) }}"/>{% endif %}
+    </svg>
+    <span class="center"><b>{{ r.center }}</b>{% if r.unit %}<small>{{ r.unit }}</small>{% endif %}</span>
+  </span>
+  <span class="rl">{{ r.label }}</span>
+  <span class="rb">{{ r.breakdown }}</span>
+  {% if caption %}<span class="rc">{{ caption }}</span>{% endif %}
+</button>
+{%- endmacro %}
+
+{% macro score_ring(score, th, cls='big') -%}
+{%- set C = 263.89 -%}
+{%- set st = 'nodata' if score is none else ('ok' if score >= th[0] else ('warn' if score >= th[1] else 'bad')) -%}
+<div class="ring {{ st }} {{ cls }}" role="img" aria-label="Check score: {{ score if score is not none else 'no data' }} out of 100. Share of executed checks that passed; not a probability of reuse." tabindex="0">
+  <span class="face">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="42"/>
+      {% if score is not none %}<circle class="val" cx="50" cy="50" r="42" stroke-dasharray="{{ C }}" stroke-dashoffset="{{ '%.2f' % (C * (1 - score / 100)) }}" data-off="{{ '%.2f' % (C * (1 - score / 100)) }}"/>{% endif %}
+    </svg>
+    <span class="center"><b>{{ score if score is not none else 'No data' }}</b>{% if score is not none %}<small>/ 100</small>{% endif %}</span>
+  </span>
+  <span class="rl">Check score</span>
+  <span class="rb">Share of executed checks that passed – not a reuse probability</span>
+</div>
+{%- endmacro %}
+
+{% macro rings_block(rings, s) %}
+<div class="rings">
+  {% for r in rings %}{{ ring(r, 'Tested on ' ~ (s.timestamp|dt) ~ (' · %.1f s' % s.duration_s if s.duration_s else '') ~ ' · ' ~ s.record_id) }}{% endfor %}
+</div>
+<script type="application/json" id="ringsData">{{ {'record_id': s.record_id, 'tested': (s.timestamp|dt), 'time': ('%.1f s' % s.duration_s if s.duration_s else '—'), 'rings': rings}|tojson }}</script>
+<dialog class="ringdlg" id="ringDlg" aria-labelledby="ringDlgTitle">
+  <div class="cardhead"><div><h2 id="ringDlgTitle">Details</h2><p id="ringDlgSub"></p></div>
+    <button class="iconbtn" type="button" data-close aria-label="Close">{{ icon('x') }}</button></div>
+  <div class="tablewrap"><table class="checklist"><thead><tr><th>Check</th><th>Measured</th><th>Limit</th><th>Result</th></tr></thead><tbody id="ringDlgBody"></tbody></table></div>
+</dialog>
+{% endmacro %}
+
+{#- ---------------------------------------------------------------- reuse verdict + faults -#}
+{% macro verdict_card(v, score=None, th=None) %}
+{% if v %}
+<section class="card verdict {{ v.css }} anim" aria-labelledby="vhead">
+  <span class="tile {{ v.css if v.css != 'pass' else 'pass' }}">{{ icon({'pass':'recycle','rework':'wrench','fail':'x','unable':'alert'}[v.css]) }}</span>
+  <div>
+    <p class="small muted" id="vhead" style="margin:0">Reuse verdict{% if v.simulated %} · <span class="tag sim">SIMULATED electrical data</span>{% endif %}</p>
+    <div class="vt">{{ v.text }}</div>
+    <ul>{% for r in v.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+    <div class="basis">
+      {% for b in v.based_on %}<span class="chip">{{ icon('check', 'sm') }}{{ b }}</span>{% endfor %}
+      {% for m in v.missing %}<span class="chip miss">Not run: {{ m }}</span>{% endfor %}
+    </div>
+  </div>
+  <div class="stack" style="justify-items:center">
+    <div class="conf" title="How much evidence the verdict rests on. Not a probability.">
+      <small>Evidence</small><b>{{ v.confidence }}</b>
+      <div class="meter3">{% set n = {'Low':1,'Medium':2,'High':3}[v.confidence] %}{% for i in range(3) %}<i class="{{ 'on' if i < n }}"></i>{% endfor %}</div>
+    </div>
+    {% if th %}{{ score_ring(score, th, 'mini') }}{% endif %}
+  </div>
+</section>
+{% endif %}
+{% endmacro %}
+
+{% macro faults_list(v) %}
+{% if v and v.faults %}
+<section class="card anim">
+  <div class="cardhead"><div><h2>What was found</h2><p>Each fault with what it usually means and what to do next.</p></div><span class="chip">{{ v.faults|length }} item{{ 's' if v.faults|length != 1 }}</span></div>
+  <div class="faults">
+    {% for f in v.faults %}
+    <details class="fault sev-{{ f.severity }}" {{ 'open' if loop.index <= 2 }}>
+      <summary>
+        <span class="tile sm {{ {'reject':'fail','rework':'rework','retest':'unable','note':'soft'}[f.severity] }}">{{ icon({'reject':'x','rework':'wrench','retest':'refresh','note':'info'}[f.severity], 'sm') }}</span>
+        <span class="t"><b>{{ f.title }}{% if f.count > 1 %} ×{{ f.count }}{% endif %}</b><small>{{ f.where }}</small></span>
+        <span class="tag {{ {'reject':'fail','rework':'rework','retest':'unable','note':'plain'}[f.severity] }}">{{ {'reject':'Reject','rework':'Rework','retest':'Retest','note':'Note'}[f.severity] }}</span>
+        {{ icon('chev-down', 'sm chev') }}
+      </summary>
+      <dl class="body">
+        {% if f.detail %}<dt>Found</dt><dd>{{ f.detail }}</dd>{% endif %}
+        <dt>Means</dt><dd>{{ f.meaning }}</dd>
+        <dt>Likely cause</dt><dd>{{ f.cause }}</dd>
+        <dt>Affects</dt><dd>{{ f.affects }}</dd>
+        <dt>Action</dt><dd><b>{{ f.action }}</b></dd>
+      </dl>
+    </details>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endmacro %}
+
+{#- ---------------------------------------------------------------- LQFP48 pin map -#}
+{% macro pin_map(pins, title='Pin map · LQFP48') %}
+{% if pins %}
+<section class="card anim">
+  <div class="cardhead"><div><h2>{{ title }}</h2><p>Colour shows the result of the test that uses each pin. Hover or tap a pin.</p></div></div>
+  <div class="pinmap">
+    <svg viewBox="-44 -44 408 408" role="group" aria-label="STM32F103C8T6 LQFP48 pin map">
+      <rect class="body" x="60" y="60" width="200" height="200" rx="8"/>
+      <circle class="dot1" cx="80" cy="80" r="6"/>
+      <g class="mark"><text x="160" y="152" text-anchor="middle">STM32F103</text><text x="160" y="172" text-anchor="middle">C8T6</text></g>
+      {% set P = 200 / 13 %}
+      {% for p in pins %}
+        {% set k = (p.n - 1) % 12 %}{% set side = (p.n - 1) // 12 %}
+        {% if side == 0 %}{% set x, y, w, h = 36, 60 + (k + 1) * P - 4, 24, 8 %}{% set tx, ty, ta, rot = 32, 60 + (k + 1) * P + 3, 'end', 0 %}
+        {% elif side == 1 %}{% set x, y, w, h = 60 + (k + 1) * P - 4, 260, 8, 24 %}{% set tx, ty, ta, rot = 60 + (k + 1) * P + 3, 288, 'end', -90 %}
+        {% elif side == 2 %}{% set x, y, w, h = 260, 260 - (k + 1) * P - 4, 24, 8 %}{% set tx, ty, ta, rot = 288, 260 - (k + 1) * P + 3, 'start', 0 %}
+        {% else %}{% set x, y, w, h = 260 - (k + 1) * P - 4, 36, 8, 24 %}{% set tx, ty, ta, rot = 260 - (k + 1) * P + 3, 32, 'start', -90 %}{% endif %}
+        <rect class="pin {{ p.state }}" x="{{ '%.1f' % x }}" y="{{ '%.1f' % y }}" width="{{ w }}" height="{{ h }}" rx="2" tabindex="0" role="button"
+              data-n="{{ p.n }}" data-name="{{ p.name }}" data-fn="{{ p.fn }}" data-val="{{ p.value }}" data-state="{{ p.state }}"
+              aria-label="Pin {{ p.n }} {{ p.name }}, {{ p.fn }}: {{ p.value }}"/>
+        <text x="{{ '%.1f' % tx }}" y="{{ '%.1f' % ty }}" text-anchor="{{ ta }}" {% if rot %}transform="rotate({{ rot }} {{ '%.1f' % tx }} {{ '%.1f' % ty }})"{% endif %} aria-hidden="true">{{ p.name }}</text>
+      {% endfor %}
+    </svg>
+    <div class="pintip" role="tooltip"></div>
+  </div>
+  <div class="pinlegend"><span><i style="background:var(--pass)"></i>OK</span><span><i style="background:var(--fail)"></i>Fault</span><span><i style="background:var(--unable)"></i>Partial / no response</span><span><i style="background:#9AA0B4"></i>Untested · power</span></div>
+</section>
+{% endif %}
+{% endmacro %}

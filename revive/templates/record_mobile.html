@@ -1,0 +1,160 @@
+{% from "_macros.html" import icon, status, limits, outcome_text, rings_block, pin_map %}<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+{% include "_no_ext_dark.html" %}
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{{ s.record_id }} · {{ outcome_text(s) }} · ReVIVE</title>
+  <meta name="theme-color" content="#3B21C9">
+  <link rel="manifest" href="{{ url_for('manifest') }}">
+  <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}" type="image/svg+xml">
+  <script>
+    (function () { var d = document.documentElement, t = null; try { t = localStorage.getItem("revive_theme"); } catch (e) {}
+      if (!t) t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; d.setAttribute("data-theme", t); })();
+  </script>
+  <style>
+    /* critical: first paint before revive.css arrives */
+    html { background: #F4F5FA; } html[data-theme="dark"], html[data-theme="midnight"] { background: #0F1115; }
+    body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .m-top { position: sticky; top: 0; height: 56px; }
+  </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/revive.css') }}">
+</head>
+<body class="mobile">
+{% include "_icons.html" %}
+{% set cls = {'PASS':'pass','FAIL':'fail','UNABLE':'unable'}.get(s.outcome, 'run') %}
+{% set ins = vi or linked_vi %}
+{% set ins_rid = s.record_id if vi else s.linked_record %}
+{% set by = {} %}{% for r in results %}{% set _ = by.update({r.test_name: r}) %}{% endfor %}
+{% set failed = results|selectattr('status', 'in', ['FAIL', 'ERROR'])|list %}
+{% set passed = results|selectattr('status', 'equalto', 'PASS')|list %}
+{% set notrun = results|selectattr('status', 'equalto', 'NOT_RUN')|list %}
+
+<header class="m-top">
+  <a class="logo" href="{{ url_for('dashboard') }}" aria-label="ReVIVE home"><span class="mark">{{ icon('chip') }}</span></a>
+  <span class="mono m-rid">{{ s.record_id }}</span>
+  <button class="iconbtn" type="button" data-theme-toggle aria-label="Switch light or dark theme">{{ icon('moon') }}</button>
+</header>
+
+<main class="m-main" id="main">
+{% if s.deleted_at %}<div class="notice warn" role="status"><span><b>This record is in the recycle bin.</b> Only admins can see this page.</span></div>{% endif %}
+  <section class="m-hero {{ cls }} anim">
+    <div class="m-res">{{ outcome_text(s) }}</div>
+    <h1>{{ s.part_number or 'Unidentified part' }}{% if profile %} <span>· {{ profile.package }}</span>{% endif %}</h1>
+    <p class="m-meta">{{ s.timestamp|dt }} · {{ s.operator or '—' }} · {{ '%.1f s' % s.duration_s if s.duration_s else '—' }}</p>
+    <div class="actions" style="gap:6px">
+      {% if s.golden %}<span class="tag plain">{{ icon('star', 'sm') }}Golden</span>{% endif %}
+      {% if s.mode == 'simulator' %}<span class="tag sim">SIMULATED</span>{% elif s.mode == 'visual' %}<span class="tag plain">Photo only · not powered</span>{% endif %}
+    </div>
+    {% if s.reason %}<p class="m-reason">{{ s.reason }}</p>{% endif %}
+  </section>
+
+  {% if verdict %}
+  <section class="card verdict {{ verdict.css }} anim" style="grid-template-columns:auto 1fr">
+    <span class="tile {{ verdict.css }}">{{ icon({'pass':'recycle','rework':'wrench','fail':'x','unable':'alert'}[verdict.css]) }}</span>
+    <div>
+      <p class="small muted" style="margin:0">Reuse verdict · evidence {{ verdict.confidence }}</p>
+      <div class="vt">{{ verdict.text }}</div>
+      <ul>{% for r in verdict.reasons[:3] %}<li>{{ r }}</li>{% endfor %}</ul>
+    </div>
+  </section>
+  {% endif %}
+
+  <div class="m-chips">
+    {% set sc = by.get('supply_current') %}{% set sw = by.get('swd_device_id') %}
+    <div class="m-chip"><small>Supply current</small><b class="mono">{{ (sc.measured_value ~ ' mA') if sc and sc.measured_value is not none else '—' }}</b></div>
+    <div class="m-chip"><small>Device ID</small><b class="mono">{{ sw.measured_value if sw and sw.measured_value is not none else '—' }}</b></div>
+    <div class="m-chip {{ 'bad' if failed }}"><small>Failed tests</small><b>{{ failed|length if s.mode not in ('visual','none') else '—' }}</b></div>
+  </div>
+
+  <section class="card anim">
+    <div class="cardhead"><h2>Health</h2><span class="muted small">tap a ring</span></div>
+    {{ rings_block(rings, s) }}
+  </section>
+
+  {% if s.mode not in ('visual',) and results %}
+  <section class="card anim">
+    <div class="cardhead"><h2>Test results</h2>{% if s.mode == 'simulator' %}<span class="tag sim">SIMULATED</span>{% endif %}</div>
+    <div class="m-tests">
+      {% macro tcard(r, open=False) %}
+      <details class="m-test st-{{ r.status }}" {{ 'open' if open }}>
+        <summary><span class="ic">{{ icon({'PASS':'check','FAIL':'x','ERROR':'alert'}.get(r.status, 'info'), 'sm') }}</span>
+          <span class="t"><b>{{ r.label or r.test_name }}</b><small class="mono">{{ (r.measured_value ~ (' ' ~ r.unit if r.unit else '')) if r.measured_value is not none else '—' }} · limit {{ limits(r) }}</small></span>{{ status(r.status) }}</summary>
+        <div class="m-body">
+          <div class="bar {{ {'PASS':'pass','FAIL':'fail','ERROR':'unable'}.get(r.status, '') }}"><i style="width:{{ 100 if r.status in ('PASS','FAIL','ERROR') else 0 }}%"></i></div>
+          <dl class="details" style="margin-top:10px"><dt>Measured</dt><dd class="mono">{{ r.measured_value if r.measured_value is not none else '—' }} {{ r.unit or '' }}</dd><dt>Limit</dt><dd>{{ limits(r) }}</dd></dl>
+        </div>
+      </details>
+      {% endmacro %}
+      {% for r in failed %}{{ tcard(r, True) }}{% endfor %}
+      {% if passed %}
+      <details class="m-group"><summary>{{ icon('check', 'sm') }}{{ passed|length }} passed test{{ 's' if passed|length != 1 }}{{ icon('chev-down', 'sm chev') }}</summary>
+        <div class="m-tests">{% for r in passed %}{{ tcard(r) }}{% endfor %}</div></details>
+      {% endif %}
+      {% if notrun %}
+      <details class="m-group"><summary>{{ icon('info', 'sm') }}{{ notrun|length }} not run (no data){{ icon('chev-down', 'sm chev') }}</summary>
+        <div class="m-tests">{% for r in notrun %}{{ tcard(r) }}{% endfor %}</div></details>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  {{ pin_map(pins) if s.mode not in ('visual', 'none') }}
+
+  {% if ins %}
+  <section class="card anim">
+    <div class="cardhead"><h2>Visual inspection</h2><span class="tag {{ {'PASS':'pass','FAIL':'fail'}.get(ins.outcome, 'unable') }}">{{ {'PASS':'VISUAL PASS','FAIL':'VISUAL FAIL'}.get(ins.outcome, 'UNABLE') }}</span></div>
+    {% if has_annot or (linked_vi and linked_vi.annotated) %}
+    <button type="button" class="m-photo" data-zoom="{{ url_for('record_annotated', rid=ins_rid) }}" aria-label="Open annotated photo full screen">
+      <img loading="lazy" src="{{ url_for('record_annotated', rid=ins_rid, w=640) }}" alt="Annotated inspection photo" width="640">
+      <span class="m-zoom">{{ icon('maximize', 'sm') }}Tap to zoom</span>
+    </button>
+    {% endif %}
+    {% if ins.detections %}
+    <ul class="ranked" style="margin-top:10px">
+      {% for d in ins.detections %}<li><span class="tile sm fail">{{ icon('alert', 'sm') }}</span><span class="t"><b>{{ d.label }}</b><small>confidence {{ '%.2f' % d.confidence }}</small></span></li>{% endfor %}
+    </ul>
+    {% else %}<p class="muted small" style="margin-top:10px">{{ 'No visible defect detected in this photo.' if ins.outcome == 'PASS' else (ins.reason or 'No detections.') }}</p>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if verdict and verdict.faults %}
+  <section class="card anim">
+    <div class="cardhead"><h2>What to do</h2></div>
+    <div class="faults">
+      {% for f in verdict.faults[:6] %}
+      <details class="fault sev-{{ f.severity }}" {{ 'open' if loop.first }}><summary><span class="t"><b>{{ f.title }}{% if f.count > 1 %} ×{{ f.count }}{% endif %}</b><small>{{ f.where }}</small></span>{{ icon('chev-down', 'sm chev') }}</summary>
+        <dl class="body"><dt>Means</dt><dd>{{ f.meaning }}</dd><dt>Affects</dt><dd>{{ f.affects }}</dd><dt>Action</dt><dd><b>{{ f.action }}</b></dd></dl></details>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <details class="card m-group anim">
+    <summary>{{ icon('info', 'sm') }}Details{{ icon('chev-down', 'sm chev') }}</summary>
+    <dl class="details" style="margin-top:12px">
+      <dt>Station</dt><dd>{{ {'simulator':'Simulator' ~ (' (' ~ s.scenario ~ ')' if s.scenario else ''), 'hardware':'Hardware', 'none':'Not powered', 'visual':'Photo inspection only'}.get(s.mode, s.mode) }}</dd>
+      <dt>Package</dt><dd>{{ profile.package if profile else '—' }}</dd>
+      <dt>OCR reading</dt><dd class="mono">{{ s.ocr_text or '—' }}</dd>
+      <dt>Notes</dt><dd>{{ s.notes or '—' }}</dd>
+      <dt>Model</dt><dd>{{ (ins.model ~ (' (' ~ ins.model_version ~ ')' if ins.model_version else '')) if ins and ins.model else '—' }}</dd>
+      {% if verdict %}<dt>Verdict based on</dt><dd>{{ verdict.based_on|join('; ') or '—' }}</dd>{% endif %}
+    </dl>
+    <p class="disclaimer">A PASS means every required check ran and met its limit. It does not predict remaining service life.</p>
+  </details>
+</main>
+
+<nav class="m-bar" aria-label="Record actions">
+  <button type="button" class="btn" onclick="reviveShare({{ url|tojson }}, {{ (s.record_id ~ ' · ' ~ outcome_text(s))|tojson }})">{{ icon('share', 'sm') }}Share</button>
+  <a class="btn" href="{{ url_for('record_report', rid=s.record_id) }}">{{ icon('report', 'sm') }}PDF report</a>
+  <a class="btn primary" href="{{ url_for('record', rid=s.record_id, view='full') }}">{{ icon('external', 'sm') }}Full record</a>
+</nav>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="grab"></div><div id="sheetBody"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script src="{{ url_for('static', filename='js/photo_viewer.js') }}"></script>
+</body>
+</html>

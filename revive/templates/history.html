@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, sessions_table %}
+{% block title %}Records · ReVIVE Station{% endblock %}
+{% block pagetitle %}Records{% endblock %}
+{% block content %}
+<div class="pagehead anim">
+  <div><h1>Test records</h1><p>{{ total }} record{{ '' if total == 1 else 's' }} found</p></div>
+  <div class="actions">{% if is_admin %}<a class="btn" href="{{ url_for('recycle_bin') }}">{{ icon('trash', 'sm') }}Recycle bin{{ ' (%d)' % trash_count if trash_count }}</a>{% endif %}<a class="btn" href="{{ url_for('export_sessions') }}">{{ icon('download', 'sm') }}Sessions CSV</a><a class="btn" href="{{ url_for('export_results') }}">{{ icon('download', 'sm') }}Results CSV</a></div>
+</div>
+<form class="card filters anim" method="get" style="margin-bottom:var(--gap)">
+  <label class="field">Search<input name="q" value="{{ f.q or '' }}" placeholder="Record ID, part or operator"></label>
+  <label class="field">Result
+    <select name="outcome"><option value="">All</option>
+      {% for o, n in [('PASS','Pass'),('FAIL','Fail'),('UNABLE','Unable to test')] %}<option value="{{ o }}" {{ 'selected' if f.outcome == o }}>{{ n }}</option>{% endfor %}
+    </select></label>
+  <label class="field">Reuse verdict
+    <select name="verdict"><option value="">All</option>
+      {% for k in ['RECOMMENDED','REWORK','REJECT','UNDECIDED'] %}<option value="{{ k }}" {{ 'selected' if f.verdict == k }}>{{ VERDICT_TEXT[k] }}</option>{% endfor %}
+    </select></label>
+  <label class="field">Type
+    <select name="mode"><option value="">All</option>
+      {% for k, n in [('visual','Photo inspection'),('simulator','Simulated electrical'),('hardware','Hardware electrical'),('none','Not identified')] %}<option value="{{ k }}" {{ 'selected' if f.mode == k }}>{{ n }}</option>{% endfor %}
+    </select></label>
+  <label class="field">From<input type="date" name="date_from" value="{{ f.date_from or '' }}"></label>
+  <label class="field">To<input type="date" name="date_to" value="{{ f.date_to or '' }}"></label>
+  <div class="actions" style="margin-bottom:14px"><button class="btn primary" type="submit">{{ icon('filter', 'sm') }}Filter</button><a class="btn ghost" href="{{ url_for('history') }}">Clear</a></div>
+</form>
+<section class="card anim">
+  {% if is_admin and rows %}
+  <form method="post" action="{{ url_for('records_trash') }}" id="bulk" class="bulkbar" data-bulk>
+    <span class="muted small" data-bulk-count aria-live="polite">Tick records to delete them</span>
+    <button class="btn small danger" type="submit" data-need-selection data-confirm="Move {n} to the recycle bin?" data-confirm-text="You can restore them from the recycle bin at any time." data-confirm-ok="Delete">{{ icon('trash', 'sm') }}Delete selected</button>
+  </form>
+  {% endif %}
+  {{ sessions_table(rows, select='bulk' if is_admin and rows else '') }}
+  {% if pages > 1 %}
+  {% set args = request.args.to_dict() %}
+  <nav class="pager" aria-label="Pages">
+    <span class="muted small">Page {{ page }} of {{ pages }}</span>
+    <span class="pages">
+      {% if page > 1 %}{% set _ = args.update({'page': page - 1}) %}<a href="{{ url_for('history', **args) }}" aria-label="Newer">← Newer</a>{% endif %}
+      <span class="on">{{ page }}</span>
+      {% if page < pages %}{% set _ = args.update({'page': page + 1}) %}<a href="{{ url_for('history', **args) }}" aria-label="Older">Older →</a>{% endif %}
+    </span>
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/records.js') }}"></script>{% endblock %}

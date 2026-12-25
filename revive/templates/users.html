@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Users · ReVIVE Station{% endblock %}
+{% block pagetitle %}Users{% endblock %}
+{% block content %}
+<div class="pagehead anim"><div><h1>Users</h1><p class="muted">Admins change settings, limits, golden samples and accounts. Operators run tests and view records.</p></div></div>
+{% if msg %}<div class="notice good" role="status">{{ icon('check', 'sm') }}<span>{{ msg }}</span></div>{% endif %}
+{% if error %}<div class="notice bad" role="alert">{{ icon('alert', 'sm') }}<span>{{ error }}</span></div>{% endif %}
+<div class="grid g2 usersgrid">
+<section class="card anim">
+  <div class="cardhead"><h2>Accounts</h2><span class="chip">{{ users|length }}</span></div>
+  <ul class="userlist">
+  {% for u in users %}
+    <li class="{{ 'off' if not u.active }}">
+      <div class="who"><span class="avatar">{{ (u.display_name.split()|map('first')|join)[:2]|upper }}</span>
+        <div><b>{{ u.display_name }}</b>{% if u.user_id == current_user.user_id %} <span class="tag plain">you</span>{% endif %}<br>
+        <small class="muted"><span class="mono">{{ u.username }}</span> · {{ u.role }}{% if not u.active %} · disabled{% endif %} · last login {{ u.last_login|dt if u.last_login else 'never' }}</small></div></div>
+      <details class="useractions"><summary class="btn small">{{ icon('sliders', 'sm') }}Manage</summary>
+        <div class="panel">
+          <form method="post" action="{{ url_for('user_update', uid=u.user_id) }}">
+            <input type="hidden" name="action" value="password">
+            <label class="field">New password<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+            <label class="field">Again<input name="confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+            <button class="btn small" type="submit">Set password</button>
+          </form>
+          {% if u.user_id != current_user.user_id %}
+          <form method="post" action="{{ url_for('user_update', uid=u.user_id) }}" class="row2">
+            <input type="hidden" name="action" value="role">
+            <select name="role" class="input" aria-label="Role for {{ u.username }}">{% for r in roles %}<option value="{{ r }}" {{ 'selected' if r == u.role }}>{{ r }}</option>{% endfor %}</select>
+            <button class="btn small" type="submit">Change role</button>
+          </form>
+          <form method="post" action="{{ url_for('user_update', uid=u.user_id) }}">
+            <input type="hidden" name="action" value="toggle">
+            <button class="btn small {{ 'danger' if u.active }}" type="submit">{{ 'Disable account' if u.active else 'Enable account' }}</button>
+          </form>
+          {% endif %}
+        </div>
+      </details>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+<section class="card anim">
+  <div class="cardhead"><h2>Add an account</h2></div>
+  <form method="post" action="{{ url_for('user_add') }}">
+    <label class="field">Name (shown on test records)<input name="display_name" value="{{ form.display_name or '' }}" maxlength="60" required></label>
+    <div class="formgrid">
+      <label class="field">Username<input name="username" value="{{ form.username or '' }}" maxlength="32" autocapitalize="none" spellcheck="false" required pattern="[A-Za-z0-9._\-]{3,32}"></label>
+      <label class="field">Role<select name="role">{% for r in roles %}<option value="{{ r }}" {{ 'selected' if r == (form.role or 'operator') }}>{{ r }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="formgrid">
+      <label class="field">Password<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+      <label class="field">Password again<input name="confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+    </div>
+    <button class="btn primary" type="submit">{{ icon('plus', 'sm') }}Create account</button>
+    <p class="hint">Tell the person their password in person; they can change it under My account.</p>
+  </form>
+</section>
+</div>
+{% endblock %}

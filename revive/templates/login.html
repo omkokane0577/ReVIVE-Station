@@ -1,0 +1,14 @@
+{% extends "auth_base.html" %}
+{% block content %}
+<h1>Log in</h1>
+<p class="muted">Use the account your station admin gave you.</p>
+{% if error %}<div class="notice bad" role="alert">{{ icon('alert', 'sm') }}<span>{{ error }}</span></div>{% endif %}
+<form method="post" action="{{ url_for('login') }}" class="mt">
+  <input type="hidden" name="next" value="{{ next }}">
+  <label class="field">Username<input name="username" value="{{ username }}" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus></label>
+  <label class="field">Password<input name="password" type="password" autocomplete="current-password" required></label>
+  <label class="remember"><input type="checkbox" name="remember" value="1"> Keep me logged in on this computer for 7 days</label>
+  <button class="btn primary big wide" type="submit">Log in</button>
+</form>
+<p class="hint mt">Scanning a chip's QR label does not need a login. Forgot your password? Ask your admin to set a new one.</p>
+{% endblock %}

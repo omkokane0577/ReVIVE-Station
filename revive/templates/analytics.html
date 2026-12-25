@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Analytics · ReVIVE Station{% endblock %}
+{% block pagetitle %}Analytics{% endblock %}
+{% block content %}
+<div class="pagehead anim"><div><h1>Analytics</h1><p>Last {{ dash.series|length }} days of station records.</p></div>
+  <div class="actions"><a class="btn" href="{{ url_for('station_report') }}">{{ icon('report', 'sm') }}Generate report</a></div></div>
+<div class="grid g2">
+  <section class="card anim" style="grid-column:1/-1"><div class="cardhead"><div><h2>Results per week</h2><p>Stacked by result</p></div></div>
+    <div class="chartbox"><div class="skel skel-only" style="position:absolute;inset:0"></div><canvas id="weeklyBar" role="img" aria-label="Results per week"></canvas></div></section>
+  <section class="card anim"><div class="cardhead"><div><h2>Reuse verdicts</h2><p>Rule-based, all records</p></div></div>
+    <div class="chartbox"><div class="skel skel-only" style="position:absolute;inset:0"></div><canvas id="verdictDonut" role="img" aria-label="Reuse verdict split"></canvas></div></section>
+  <section class="card anim"><div class="cardhead"><div><h2>Record types</h2><p>Which checks produced each record</p></div></div>
+    <div class="chartbox"><div class="skel skel-only" style="position:absolute;inset:0"></div><canvas id="modeDonut" role="img" aria-label="Record types"></canvas></div></section>
+  <section class="card anim" style="grid-column:1/-1"><div class="cardhead"><div><h2>Failures by test</h2><p>Top failing tests</p></div></div>
+    {% if stats.top_failures %}<div class="chartbox sm"><div class="skel skel-only" style="position:absolute;inset:0"></div><canvas id="failBar" role="img" aria-label="Failures by test"></canvas></div>
+    {% else %}<div class="empty-state"><span class="tile pass">{{ icon('check') }}</span><b>No failures recorded</b></div>{% endif %}</section>
+</div>
+<p class="disclaimer">Simulated electrical records are test data from the simulator, not measurements of real chips.</p>
+<script type="application/json" id="anaData">{{ {'series': dash.series, 'verdicts': dash.verdicts, 'modes': dash.modes, 'failures': stats.top_failures}|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

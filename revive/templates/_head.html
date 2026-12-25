@@ -1,0 +1,21 @@
+  <meta name="color-scheme" content="light dark">
+{% include "_no_ext_dark.html" %}
+  <script>
+    /* theme before first paint: saved choice, else the system preference */
+    (function () {
+      var d = document.documentElement, ls = {};
+      try { ls = window.localStorage; } catch (e) {}
+      var t = ls.getItem && ls.getItem("revive_theme");
+      if (!t) t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      d.setAttribute("data-theme", t);
+      var a = ls.getItem && ls.getItem("revive_accent"); if (a) d.setAttribute("data-accent", a);
+      var n = ls.getItem && ls.getItem("revive_density"); if (n) d.setAttribute("data-density", n);
+      if (ls.getItem && ls.getItem("revive_collapsed") === "1") d.setAttribute("data-collapsed", "1");
+    })();
+  </script>
+  <link rel="preload" href="{{ url_for('static', filename='fonts/inter-latin-wght-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/revive.css') }}">
+  <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}" type="image/svg+xml">
+  <link rel="manifest" href="{{ url_for('manifest') }}">
+  <meta name="theme-color" content="#3B21C9">
+  <script src="{{ url_for('static', filename='js/forms.js') }}" defer></script>

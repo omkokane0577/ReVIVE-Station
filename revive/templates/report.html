@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, vtag %}
+{% block title %}Station report · ReVIVE{% endblock %}
+{% block pagetitle %}Generate report{% endblock %}
+{% block content %}
+<div class="pagehead anim">
+  <div><h1>Station report</h1><p>{{ total }} record{{ 's' if total != 1 }}{% if f.date_from or f.date_to %} · {{ f.date_from or 'start' }} to {{ f.date_to or 'today' }}{% endif %} · printed from ReVIVE</p></div>
+  <div class="actions noprint"><button class="btn primary" type="button" onclick="window.print()">{{ icon('printer', 'sm') }}Print / save as PDF</button></div>
+</div>
+<form class="card filters noprint" method="get" style="margin-bottom:var(--gap)">
+  <label class="field">From<input type="date" name="date_from" value="{{ f.date_from or '' }}"></label>
+  <label class="field">To<input type="date" name="date_to" value="{{ f.date_to or '' }}"></label>
+  <div class="actions" style="margin-bottom:14px"><button class="btn" type="submit">Update</button></div>
+</form>
+{% set n = {'PASS': 0, 'FAIL': 0, 'UNABLE': 0} %}{% set v = {} %}
+{% for r in rows %}{% if r.outcome in n %}{% set _ = n.update({r.outcome: n[r.outcome] + 1}) %}{% endif %}{% if r.verdict %}{% set _ = v.update({r.verdict: (v.get(r.verdict) or 0) + 1}) %}{% endif %}{% endfor %}
+<div class="grid g4" style="margin-bottom:var(--gap)">
+  <section class="card stat"><div class="label">Records</div><div class="num">{{ total }}</div></section>
+  <section class="card stat"><div class="label">Pass</div><div class="num" style="color:var(--pass)">{{ n.PASS }}</div></section>
+  <section class="card stat"><div class="label">Fail</div><div class="num" style="color:var(--fail)">{{ n.FAIL }}</div></section>
+  <section class="card stat"><div class="label">Unable</div><div class="num" style="color:var(--unable)">{{ n.UNABLE }}</div></section>
+</div>
+<section class="card" style="margin-bottom:var(--gap)"><div class="cardhead"><h2>Reuse verdicts</h2></div>
+  <div class="actions">{% for k in ['RECOMMENDED','REWORK','REJECT','UNDECIDED'] %}<span class="chip">{{ vtag(k) }} {{ v.get(k) or 0 }}</span>{% endfor %}</div></section>
+<section class="card">
+  <div class="cardhead"><h2>Records</h2>{% if total > rows|length %}<span class="muted small">first {{ rows|length }} shown</span>{% endif %}</div>
+  <div class="tablewrap"><table class="tbl stackable">
+    <thead><tr><th>Record</th><th>Part</th><th>Type</th><th>Result</th><th>Verdict</th><th>Date</th><th>Operator</th></tr></thead>
+    <tbody>{% for r in rows %}<tr>
+      <td data-label="Record" class="mono">{{ r.record_id }}</td><td data-label="Part">{{ r.part_number or '—' }}</td>
+      <td data-label="Type">{{ {'visual':'Photo','simulator':'Simulated','hardware':'Hardware','none':'Not identified'}.get(r.mode, r.mode or '—') }}</td>
+      <td data-label="Result">{{ badge(r.outcome if r.status != 'running' else None, r.mode) }}</td><td data-label="Verdict">{{ vtag(r.verdict) }}</td>
+      <td data-label="Date">{{ r.timestamp|dt }}</td><td data-label="Operator">{{ r.operator or '—' }}</td></tr>
+    {% else %}<tr><td colspan="7" class="empty">No records in this period.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+<p class="disclaimer">Simulated records are simulator output, not measurements of real chips. Visual results come from a model trained on a public PCB dataset (not Blue Pill boards).</p>
+{% endblock %}

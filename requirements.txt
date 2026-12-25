@@ -1,0 +1,12 @@
+flask>=3.0
+qrcode>=7.4
+pillow>=10.0
+pyserial>=3.5
+pytest>=8.0
+# optional, for OCR (on Raspberry Pi install with apt: python3-opencv tesseract-ocr)
+opencv-python-headless>=4.8 ; platform_machine != "aarch64" and platform_machine != "armv7l"
+# optional, for visual defect inspection (see README section 8). Install separately:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+#   pip install --no-deps ultralytics ultralytics-thop
+#   pip install matplotlib polars requests pyyaml scipy psutil
+# (--no-deps keeps opencv-python-headless instead of adding a second OpenCV package)

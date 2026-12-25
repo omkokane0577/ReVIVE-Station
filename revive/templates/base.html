@@ -1,0 +1,127 @@
+{% from "_macros.html" import icon %}<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block title %}ReVIVE Station{% endblock %}</title>
+{% include "_head.html" %}
+  {% block head %}{% endblock %}
+</head>
+<body>
+{% include "_icons.html" %}
+<a class="sr-only" href="#main">Skip to content</a>
+{% set ep = nav %}
+<div class="app">
+  <aside class="sidebar" aria-label="Main navigation">
+    <a class="logo" href="{{ url_for('dashboard') }}"><span class="mark">{{ icon('chip') }}</span><span>ReVIVE<small>Chip requalification</small></span></a>
+    <nav>
+      <div class="navgroup">Overview</div>
+      <a class="navlink {{ 'on' if ep == 'dashboard' }}" href="{{ url_for('dashboard') }}" title="Dashboard">{{ icon('dashboard') }}<span class="lbl">Dashboard</span></a>
+      <a class="navlink {{ 'on' if ep in ('new_test','live') }}" href="{{ url_for('new_test') }}" title="New test">{{ icon('plus') }}<span class="lbl">New test</span></a>
+      <a class="navlink {{ 'on' if ep in ('history','record') }}" href="{{ url_for('history') }}" title="Records">{{ icon('records') }}<span class="lbl">Records</span>{% if alarm_count %}<span class="count" title="FAIL or UNABLE in the last 24 h">{{ alarm_count }}</span>{% endif %}</a>
+      {% if is_admin %}<a class="navlink {{ 'on' if ep == 'recycle_bin' }}" href="{{ url_for('recycle_bin') }}" title="Recycle bin">{{ icon('trash') }}<span class="lbl">Recycle bin</span>{% if trash_count %}<span class="count quiet" title="Records in the recycle bin">{{ trash_count }}</span>{% endif %}</a>{% endif %}
+      <a class="navlink {{ 'on' if ep == 'analytics' }}" href="{{ url_for('analytics') }}" title="Analytics">{{ icon('analytics') }}<span class="lbl">Analytics</span></a>
+      <div class="navgroup">Reports</div>
+      <a class="navlink {{ 'on' if ep == 'station_report' }}" href="{{ url_for('station_report') }}" title="Generate report">{{ icon('report') }}<span class="lbl">Generate report</span></a>
+      <a class="navlink" href="{{ url_for('export_sessions') }}" title="Export CSV">{{ icon('download') }}<span class="lbl">Export CSV</span></a>
+      <div class="navgroup">Others</div>
+      <a class="navlink {{ 'on' if ep == 'profiles' }}" href="{{ url_for('profiles') }}" title="Profiles">{{ icon('profile') }}<span class="lbl">Profiles</span></a>
+      {% if is_admin %}<a class="navlink {{ 'on' if ep == 'settings' }}" href="{{ url_for('settings') }}" title="Settings">{{ icon('settings') }}<span class="lbl">Settings</span></a>
+      <a class="navlink {{ 'on' if ep == 'users' }}" href="{{ url_for('users') }}" title="Users">{{ icon('shield') }}<span class="lbl">Users</span></a>{% endif %}
+      <a class="navlink {{ 'on' if ep == 'help_page' }}" href="{{ url_for('help_page') }}" title="Help">{{ icon('help') }}<span class="lbl">Help</span></a>
+    </nav>
+    <div class="side-spacer"></div>
+    <div class="stationcard" aria-live="polite">
+      <div class="ttl"><span class="led {{ 'on' if station_mode != 'hardware' else '' }}" id="stationLed"></span>{{ 'Simulator' if station_mode != 'hardware' else 'Hardware' }}</div>
+      <div class="row"><span>Serial port</span><span class="mono">{{ serial_port if station_mode == 'hardware' else '—' }}</span></div>
+      <div class="row"><span>Camera</span><span>#{{ camera_index }}</span></div>
+      <div class="row"><span>Status</span><span id="stationState">{{ 'Ready (simulated)' if station_mode != 'hardware' else 'Not checked' }}</span></div>
+      <button class="btn small" type="button" id="btnCheckConn">{{ icon('refresh', 'sm') }}Check connection</button>
+    </div>
+    <button class="btn ghost small collapse-btn" type="button" id="btnCollapse" aria-label="Collapse sidebar">{{ icon('chev-left', 'sm') }}<span class="lbl">Collapse</span></button>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="pagetitle">{% block pagetitle %}ReVIVE Station{% endblock %}</div>
+      <form class="search" action="{{ url_for('history') }}" method="get" role="search">
+        {{ icon('search') }}
+        <label class="sr-only" for="globalSearch">Search records</label>
+        <input id="globalSearch" name="q" placeholder="Record ID, part or operator" autocomplete="off" value="{{ request.args.q or '' }}">
+        <kbd>/</kbd>
+      </form>
+      <details class="pop">
+        <summary class="iconbtn" aria-label="Alarms: {{ alarm_count }} in the last 24 hours">{{ icon('bell') }}{% if alarm_count %}<span class="dot">{{ alarm_count }}</span>{% endif %}</summary>
+        <div class="panel">
+          <h4>Recent FAIL / UNABLE</h4>
+          {% set al = alarm_list() %}
+          {% if al %}
+          <ul class="alarmlist">{% for r in al %}<li><a href="{{ url_for('record', rid=r.record_id) }}"><span class="tile sm {{ 'fail' if r.outcome == 'FAIL' else 'unable' }}">{{ icon('alert', 'sm') }}</span><span><b class="mono">{{ r.record_id }}</b><br><small class="muted">{{ r.outcome }} · {{ r.timestamp|dt }}</small></span></a></li>{% endfor %}</ul>
+          {% else %}<p class="muted small">No failures among the latest records.</p>{% endif %}
+        </div>
+      </details>
+      <details class="pop" id="themePop">
+        <summary class="iconbtn" aria-label="Appearance">{{ icon('palette') }}</summary>
+        <div class="panel">
+          <h4>Theme</h4>
+          <div class="swatches">
+            {% for k, n, c in [('light','Light',['#F4F5FA','#FFFFFF','#3B21C9']),('dark','Dark',['#0F1115','#171A21','#7C6BFF']),('industrial','Industrial',['#000028','#EEF1F4','#009999']),('midnight','Midnight blue',['#0A1630','#10203F','#22D3EE']),('contrast','High contrast',['#FFFFFF','#000000','#0000C8'])] %}
+            <button type="button" class="swatch" data-theme-set="{{ k }}" aria-pressed="false"><i>{% for x in c %}<b style="background:{{ x }}"></b>{% endfor %}</i>{{ n }}</button>
+            {% endfor %}
+          </div>
+          <h4 style="margin-top:14px">Accent</h4>
+          <div class="accents">
+            {% for k, c in [('indigo','#3B21C9'),('teal','#00877F'),('orange','#D9480F'),('green','#15803D')] %}<button type="button" data-accent-set="{{ k }}" style="background:{{ c }}" aria-label="{{ k }} accent" aria-pressed="false"></button>{% endfor %}
+            <button type="button" data-accent-set="" class="btn small" style="width:auto;border-radius:999px;box-shadow:none" aria-label="Theme default accent">Default</button>
+          </div>
+          <h4 style="margin-top:14px">Density</h4>
+          <div class="seg"><button type="button" data-density-set="comfortable" aria-pressed="false">Comfortable</button><button type="button" data-density-set="compact" aria-pressed="false">Compact</button></div>
+          <p class="appnote" id="appearanceNote" aria-live="polite">Pick a look to preview it.</p>
+          <div class="popactions">
+            <button type="button" class="btn small" data-appearance="cancel" disabled>Cancel</button>
+            <button type="button" class="btn small primary" data-appearance="apply" disabled>{{ icon('check', 'sm') }}OK</button>
+          </div>
+        </div>
+      </details>
+      {% if current_user %}
+      <details class="pop usermenu">
+        <summary class="user" aria-label="Account menu for {{ current_user.display_name }}"><span class="avatar" id="avatar" aria-hidden="true">{{ (current_user.display_name.split()|map('first')|join)[:2]|upper }}</span><div><b id="opName" data-fixed="1">{{ current_user.display_name }}</b><small>{{ 'Admin' if is_admin else 'Operator' }} · {{ 'hardware' if station_mode == 'hardware' else 'simulator' }}</small></div></summary>
+        <div class="panel">
+          <h4>Signed in as <span class="mono">{{ current_user.username }}</span></h4>
+          <a class="menuitem" href="{{ url_for('account') }}">{{ icon('profile', 'sm') }}My account</a>
+          {% if is_admin %}<a class="menuitem" href="{{ url_for('users') }}">{{ icon('shield', 'sm') }}Users</a>
+          <a class="menuitem" href="{{ url_for('settings') }}">{{ icon('settings', 'sm') }}Settings</a>{% endif %}
+          <form method="post" action="{{ url_for('logout') }}"><button class="menuitem" type="submit">{{ icon('external', 'sm') }}Log out</button></form>
+        </div>
+      </details>
+      {% else %}
+      <a class="btn small" href="{{ url_for('login', next=request.full_path) }}">Log in</a>
+      {% endif %}
+    </header>
+
+    <main class="content" id="main">
+      {% for cat, m in get_flashed_messages(with_categories=true) %}
+      <div class="notice {{ 'bad' if cat == 'bad' else 'good' }}" role="{{ 'alert' if cat == 'bad' else 'status' }}" style="margin-top:0">{{ icon('alert' if cat == 'bad' else 'check', 'sm') }}<span>{{ m }}{% if cat == 'trashed' %} <a href="{{ url_for('recycle_bin') }}">Open recycle bin</a>{% endif %}</span></div>
+      {% endfor %}
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="foot">ReVIVE · Recovered-chip Vision and Interface Validation Engine · Group ET33, Dept. of E&amp;TC, MCOE Pune</footer>
+  </div>
+</div>
+
+<nav class="tabbar" aria-label="Main">
+  <a class="{{ 'on' if ep == 'dashboard' }}" href="{{ url_for('dashboard') }}">{{ icon('dashboard') }}Dashboard</a>
+  <a class="{{ 'on' if ep in ('new_test','live') }}" href="{{ url_for('new_test') }}">{{ icon('plus') }}New test</a>
+  <a class="{{ 'on' if ep in ('history','record') }}" href="{{ url_for('history') }}">{{ icon('records') }}Records</a>
+  <a class="{{ 'on' if ep == 'profiles' }}" href="{{ url_for('profiles') }}">{{ icon('profile') }}Profiles</a>
+  {% if is_admin %}<a class="{{ 'on' if ep == 'settings' }}" href="{{ url_for('settings') }}">{{ icon('settings') }}Settings</a>
+  {% else %}<a class="{{ 'on' if ep == 'account' }}" href="{{ url_for('account') }}">{{ icon('profile') }}Account</a>{% endif %}
+</nav>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="grab"></div><div id="sheetBody"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script src="{{ url_for('static', filename='js/photo_viewer.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

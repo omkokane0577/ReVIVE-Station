@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, limits %}
+{% block title %}{{ s.record_id }} · Testing{% endblock %}
+{% block pagetitle %}Testing {{ s.record_id }}{% endblock %}
+{% block content %}
+<ol class="stepper" aria-label="Progress">
+  <li class="s done"><b>1</b><span>Identify</span></li>
+  <li class="s {{ 'done' if s.linked_record else '' }}"><b>2</b><span>Visual inspection{{ '' if s.linked_record else ' (skipped)' }}</span></li>
+  <li class="s on"><b>3</b><span>Electrical tests</span></li>
+</ol>
+<div class="banner run anim" id="liveBanner">
+  <div>
+    <p class="eyebrow">{{ s.record_id }}</p>
+    <h1>Testing {{ s.part_number }}</h1>
+    <p>{{ profile.package }} · {{ profile.vdd }} V supply · {{ profile.current_limit_ma }} mA limit ·
+      {% if s.mode == 'simulator' %}<span class="tag sim">SIMULATED</span>{% else %}Hardware station{% endif %}</p>
+  </div>
+  <button class="btn danger solid" id="btnAbort" type="button">{{ icon('stop', 'sm') }}Abort and power off</button>
+</div>
+<div id="outcome" class="banner" hidden></div>
+
+<div class="recgrid">
+  <section class="card anim">
+    <div class="cardhead"><div><h2>Test sequence</h2><p>Each test shows its measured value against the limit.</p></div><span class="chip" id="progressChip">0 / {{ profile.tests|length }}</span></div>
+    <div class="bar" style="margin-bottom:14px"><i id="progressBar"></i></div>
+    <ol class="steps" id="steps">
+      {% for t in profile.tests %}
+      <li data-name="{{ t.name }}" class="PENDING"><span class="ic"></span><span class="lbl"><b>{{ t.label }}</b><small>limit {% if t.type == 'equals' %}= {{ t.expected }}{{ ' ' ~ t.unit if t.unit }}{% elif t.lower == t.upper %}= {{ '%g' % t.lower }} {{ t.unit }}{% else %}{{ '%g' % t.lower }}–{{ '%g' % t.upper }} {{ t.unit }}{% endif %}</small></span><span class="val"></span><span class="stt">Waiting</span><div class="bar"><i></i></div></li>
+      {% endfor %}
+    </ol>
+  </section>
+  <aside class="stack">
+    <section class="card anim">
+      <div class="cardhead"><h2>Supply current</h2><span class="chip">limit {{ profile.current_limit_ma }} mA</span></div>
+      <div class="meter"><b id="ma">—</b><span class="muted">mA</span></div>
+      <svg id="spark" class="spark" viewBox="0 0 200 50" preserveAspectRatio="none" aria-label="Supply current trace"><polyline fill="none" stroke-width="2"/></svg>
+      <p class="hint">Elapsed <b id="elapsed">0.0</b> s</p>
+    </section>
+    <section class="card anim">
+      <div class="cardhead"><h2>Station log</h2></div>
+      <pre class="log" id="log"></pre>
+    </section>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>window.REVIVE = { rid: {{ s.record_id|tojson }}, limit: {{ profile.current_limit_ma|tojson }} };</script>
+<script src="{{ url_for('static', filename='live.js') }}"></script>
+{% endblock %}

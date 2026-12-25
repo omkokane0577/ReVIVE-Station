@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Admin only · ReVIVE Station{% endblock %}
+{% block pagetitle %}Admin only{% endblock %}
+{% block content %}
+<section class="card anim" style="max-width:560px;margin:40px auto;text-align:center;padding:36px 24px">
+  <span class="tile unable" style="margin:0 auto 14px;width:56px;height:56px">{{ icon('shield', 'lg') }}</span>
+  <h1>Admin only</h1>
+  <p class="muted" style="margin-top:8px">Your account is an operator account. Settings, profile limits, golden samples and user accounts can only be changed by an admin.</p>
+  <div class="actions" style="justify-content:center;margin-top:18px"><a class="btn primary" href="{{ url_for('dashboard') }}">Dashboard</a></div>
+</section>
+{% endblock %}

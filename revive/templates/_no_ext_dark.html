@@ -1,0 +1,26 @@
+  <meta name="darkreader-lock">
+  <script>
+    /* ReVIVE draws its own light and dark themes. Browser dark-mode extensions (Dark Reader, "Dark Mode")
+       repaint pages on top of them, so a saved Light theme still looked dark. On ReVIVE pages their styles are
+       switched off; the extensions keep working on every other website. */
+    (function () {
+      var SEL = '[id^="dark-mode-"], style.darkreader, link.darkreader, .colortemperature-overlay';
+      var ATTRS = ["temporarily-dark-start", "temporarily-dark-brightness", "temporarily-dark-display",
+                   "temporarily-dark-simple", "color-temperature", "data-darkreader-mode", "data-darkreader-scheme"];
+      function off() {
+        var d = document.documentElement;
+        for (var i = 0; i < ATTRS.length; i++) if (d.hasAttribute(ATTRS[i])) d.removeAttribute(ATTRS[i]);
+        var nodes = document.querySelectorAll(SEL);
+        for (var j = 0; j < nodes.length; j++) {
+          var n = nodes[j];
+          if (n.classList && n.classList.contains("colortemperature-overlay")) { n.remove(); continue; }
+          if (n.getAttribute("media") !== "not all") n.setAttribute("media", "not all");
+          if (n.sheet && !n.sheet.disabled) n.sheet.disabled = true;
+        }
+      }
+      off();
+      new MutationObserver(off).observe(document.documentElement, {
+        childList: true, subtree: true, attributes: true, attributeFilter: ATTRS.concat(["media"])
+      });
+    })();
+  </script>

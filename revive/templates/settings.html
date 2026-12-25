@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Settings · ReVIVE Station{% endblock %}
+{% block pagetitle %}Settings{% endblock %}
+{% block content %}
+<div class="pagehead anim"><div><h1>Station settings</h1><p>Hardware, camera, inspection and appearance.</p></div></div>
+{% if saved %}<div class="notice good">{{ icon('check') }}Settings saved.</div>{% endif %}
+<form method="post" class="grid g2">
+  <section class="card anim">
+    <div class="cardhead"><h2>Test hardware</h2></div>
+    <label class="field">Default station
+      <select name="station_mode">
+        <option value="hardware" {{ 'selected' if s.station_mode == 'hardware' }}>Hardware (ESP32-C3 controller over USB)</option>
+        <option value="simulator" {{ 'selected' if s.station_mode == 'simulator' }}>Simulator (needs the switch below)</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" name="allow_simulator_on" value="1" {{ 'checked' if s.allow_simulator == '1' }}>
+      <span>Allow the simulator for demos. It creates made-up electrical results, always labelled SIMULATED. Leave off to record only real data.</span></label>
+    <div class="formgrid">
+      <label class="field">Controller serial port<input name="serial_port" value="{{ s.serial_port }}" placeholder="/dev/ttyACM0 or COM5"></label>
+      <label class="field">Baud rate<input name="serial_baud" value="{{ s.serial_baud }}" inputmode="numeric"></label>
+    </div>
+    <button class="btn" type="button" id="ping">{{ icon('refresh', 'sm') }}Check connection</button>
+    <p class="hint" id="pingMsg">Sends PING and waits for PONG from the controller firmware.</p>
+    <label class="field">Simulator speed (1 = realistic timing)<input name="sim_speed" value="{{ s.sim_speed }}" inputmode="decimal"></label>
+  </section>
+  <section class="card anim">
+    <div class="cardhead"><h2>Camera, OCR and inspection</h2></div>
+    <label class="field">Camera index (OpenCV)<input name="camera_index" value="{{ s.camera_index }}" inputmode="numeric"></label>
+    <p class="hint">OpenCV: {{ 'installed' if ocr.opencv else 'not installed' }} · Tesseract: {{ 'installed' if ocr.tesseract else 'not installed – OCR is off, select parts manually' }}</p>
+    <label class="field">Visual defect confidence threshold (0.05 – 0.95)<input name="visual_conf" value="{{ s.visual_conf }}" inputmode="decimal"></label>
+    <p class="hint">Detector: {{ 'ready' if vis.ultralytics and vis.model else ('ultralytics not installed' if not vis.ultralytics else 'weights missing (models/solder_defects.pt)') }}.
+      Lower values catch more defects but give more false alarms. 0.25 gave the fewest missed defects on the test set.</p>
+  </section>
+  <section class="card anim">
+    <div class="cardhead"><h2>Records and QR codes</h2></div>
+    <label class="field">Public base URL for QR codes<input name="base_url" value="{{ s.base_url }}" placeholder="http://192.168.1.50:5000"></label>
+    <p class="hint">Leave empty to use the address in the browser. Set it to the Raspberry Pi's network address so phones on the same Wi-Fi can open scanned records.</p>
+    <label class="field">Golden-sample factor k (limits = µ ± kσ)<input name="calibration_k" value="{{ s.calibration_k }}" inputmode="decimal"></label>
+  </section>
+  <section class="card anim">
+    <div class="cardhead"><h2>Health rings</h2></div>
+    <div class="formgrid">
+      <label class="field">Green at or above (% working)<input name="ring_green_min" value="{{ s.ring_green_min }}" inputmode="decimal"></label>
+      <label class="field">Amber at or above (% working)<input name="ring_amber_min" value="{{ s.ring_amber_min }}" inputmode="decimal"></label>
+    </div>
+    <p class="hint">Below the amber value a ring is red. Tests that never ran show a grey "No data" ring and are not counted as failed.</p>
+    <div class="cardhead mt"><h2>Appearance</h2></div>
+    <p class="hint" style="margin-top:0">Saved in this browser only.</p>
+    <div class="swatches" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">
+      {% for k, n, c in [('light','Light',['#F4F5FA','#FFFFFF','#3B21C9']),('dark','Dark',['#0F1115','#171A21','#7C6BFF']),('industrial','Industrial',['#000028','#EEF1F4','#009999']),('midnight','Midnight blue',['#0A1630','#10203F','#22D3EE']),('contrast','High contrast',['#FFFFFF','#000000','#0000C8'])] %}
+      <button type="button" class="swatch" data-theme-set="{{ k }}" aria-pressed="false"><i>{% for x in c %}<b style="background:{{ x }}"></b>{% endfor %}</i>{{ n }}</button>
+      {% endfor %}
+    </div>
+    <div class="seg mt" style="max-width:320px"><button type="button" data-density-set="comfortable" aria-pressed="false">Comfortable</button><button type="button" data-density-set="compact" aria-pressed="false">Compact</button></div>
+  </section>
+  <div style="grid-column:1/-1"><button class="btn primary big" type="submit">{{ icon('check', 'sm') }}Save settings</button></div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById("ping").addEventListener("click", async () => {
+  const m = document.getElementById("pingMsg"); m.textContent = "Checking…";
+  try { const r = await fetch("/api/station/ping", { method: "POST" }); const d = await r.json();
+        m.textContent = (d.ok ? "Connected: " : "Not connected: ") + d.reply; }
+  catch (e) { m.textContent = "Check failed: " + e.message; }
+});
+</script>
+{% endblock %}
