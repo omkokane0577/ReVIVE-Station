@@ -1,10 +1,10 @@
-# ReVIVE Station – web software
+# ReVIVE Station
+
+ReVIVE (Recovered-chip Vision and Interface Validation Engine) is a web app for testing recovered microcontrollers on a Raspberry Pi 4. You can also run a local demo without connecting hardware.
 
 This release does not include captured data, screenshots, training datasets, or model weights. Visual defect detection requires separately obtained or trained weights; check the applicable dataset and dependency licenses before use.
 
-
-ReVIVE (Recovered-chip Vision and Interface Validation Engine) is the operator software for the ReVIVE test bench.
-It runs on the Raspberry Pi 4 as a small website. The site:
+## What the station does
 
 - identifies the chip from a photo of its marking (OpenCV + Tesseract OCR) and asks the operator to confirm the part;
 - runs the test sequence through the ESP32-C3 RISC-V controller, or through a built-in **simulator** when no hardware is connected;
@@ -107,6 +107,14 @@ tests/                     automated tests (python -m pytest)
 data/                      revive.db and captured images (created on first run)
 ```
 
+## 7. Tests
+
+```bash
+python -m pytest -q
+```
+
+The tests cover the classification rules, every simulator scenario, the serial protocol against a fake controller, OCR on a synthetic chip image, and the web pages, QR and CSV export. On Windows, pytest skips the serial end-to-end test because it requires a pseudo-terminal. Run the suite on Linux to include that test.
+
 ## 8. Visual inspection (Stage I, software only)
 
 **New test → Upload a photo → confirm the part → Inspect photo.** No power is applied. The photo goes through:
@@ -134,11 +142,3 @@ https://huggingface.co/datasets/ParsaVictor/pcb-solder-defect-detection (researc
 The script starts from the official Ultralytics COCO weights, writes `models/solder_defects.pt` and
 `models/solder_defects.json` (metrics measured on the dataset's own val/test split) and keeps all plots in `runs/solder/`.
 The metrics describe generic assembled PCBs, not STM32 Blue Pill boards.
-
-## 7. Tests
-
-```bash
-python -m pytest -q
-```
-
-The tests cover the classification rules, every simulator scenario, the serial protocol against a fake controller, OCR on a synthetic chip image, and the web pages, QR and CSV export.
